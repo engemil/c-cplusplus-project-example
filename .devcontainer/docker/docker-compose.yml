@@ -1,0 +1,10 @@
+services:
+  dev_workspace:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    command: /bin/bash
+    tty: true
+    # privileged: true
+    volumes:
+      - "../../:/workspace"

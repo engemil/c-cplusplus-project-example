@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Verify
+    runs-on: ubuntu-24.04
+    container:
+      # Keep the build toolchain on the same Debian base as the dev containers.
+      image: debian:13.7@sha256:9c6e381421d0f48d1b8133e573f33c185ee16cbf505eda9c4a8a4791b25ea8a6
+    steps:
+      - name: Install verification tools
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            build-essential ca-certificates clang-format-19 clang-tidy-19 cppcheck git \
+            lcov libc6-dbg libgtest-dev valgrind
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check formatting and run static analysis
+        run: |
+          # The checkout action's temporary Git config isn't used by later steps.
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          make -C src -j2 format-check analyze-static
+      - name: Build, test, and run runtime analysis
+        run: make -C src -j2 release debug test analyze-sanitize analyze-valgrind
+      - name: Generate code coverage
+        run: sh scripts/dev.sh coverage
+      - name: Upload coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage
+          path: |
+            src/build/coverage/lcov.info
+            src/build/coverage/html/
+          if-no-files-found: error

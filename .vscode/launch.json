@@ -1,0 +1,29 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Debug Application (GDB)",
+            "type": "cppdbg",
+            "request": "launch",
+            "program": "${workspaceFolder}/src/build/debug/word-count",
+            "args": ["${input:applicationText}"],
+            "cwd": "${workspaceFolder}/src",
+            "MIMode": "gdb",
+            "miDebuggerPath": "/usr/bin/gdb",
+            "preLaunchTask": "Build (Debug)",
+            "setupCommands": [
+                {
+                    "text": "set disable-randomization off"
+                }
+            ]
+        }
+    ],
+    "inputs": [
+        {
+            "id": "applicationText",
+            "type": "promptString",
+            "description": "Text to count words in",
+            "default": "one two"
+        }
+    ]
+}

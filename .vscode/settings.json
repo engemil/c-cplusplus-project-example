@@ -1,0 +1,16 @@
+{
+    "C_Cpp.default.compilerPath": "/usr/bin/gcc",
+    "C_Cpp.default.cStandard": "c17",
+    "C_Cpp.default.cppStandard": "c++17",
+    "testMate.cpp.test.advancedExecutables": [
+        "src/build/debug/word_count_test",
+        {
+            "pattern": "src/build/debug/word_count_cli_test",
+            "env": {
+                "WORD_COUNT_BIN": "${absDirpath}/word-count"
+            }
+        }
+    ],
+    "coverage-gutters.coverageBaseDir": "src/build/coverage",
+    "coverage-gutters.coverageFileNames": ["lcov.info"]
+}

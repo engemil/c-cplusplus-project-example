@@ -1,0 +1,18 @@
+# Keep the service out of a pod so rootless Podman can apply its user namespace.
+x-podman:
+  in_pod: false
+
+services:
+  dev_workspace:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    command: /bin/bash
+    tty: true
+    stdin_open: true
+    # privileged: true
+    user: "1000:1000"
+    # Map the rootless host user to the fixed development user IDs in the image.
+    userns_mode: "keep-id:uid=1000,gid=1000"
+    volumes:
+      - "../../:/workspace:z"

@@ -1,0 +1,139 @@
+{
+    "version": "2.0.0",
+    "options": {
+        "cwd": "${workspaceFolder}"
+    },
+    "problemMatcher": {
+        "owner": "gcc",
+        "fileLocation": ["relative", "${workspaceFolder}/src"],
+        "pattern": {
+            "regexp": "^(.*):(\\d+):(\\d+):\\s+(?:fatal )?(warning|error):\\s+(.*)$",
+            "file": 1,
+            "line": 2,
+            "column": 3,
+            "severity": 4,
+            "message": 5
+        }
+    },
+    "tasks": [
+        {
+            "label": "Build (Release)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "build", "release"],
+            "group": {
+                "kind": "build",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "Build (Debug)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "build", "debug"],
+            "group": "build"
+        },
+        {
+            "label": "Run (Release)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "run", "release", "${input:runText}"]
+        },
+        {
+            "label": "Run (Debug)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "run", "debug", "${input:runText}"]
+        },
+        {
+            "label": "Rebuild (Release)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "rebuild", "release"],
+            "group": "build"
+        },
+        {
+            "label": "Rebuild (Debug)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "rebuild", "debug"],
+            "group": "build"
+        },
+        {
+            "label": "Build Tests (Unit + CLI)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "build-tests"],
+            "group": "build"
+        },
+        {
+            "label": "Run Tests (Unit + CLI)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "test"],
+            "group": {
+                "kind": "test",
+                "isDefault": true
+            }
+        },
+        {
+            "label": "Analyze Runtime (ASan + UBSan)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "analyze", "sanitize"]
+        },
+        {
+            "label": "Analyze Runtime (Valgrind Memcheck)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "analyze", "valgrind"]
+        },
+        {
+            "label": "Analyze Source (GCC, Cppcheck, clang-tidy)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "analyze", "static"]
+        },
+        {
+            "label": "Code Coverage",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "coverage"]
+        },
+        {
+            "label": "Fuzz Word Count (AFL++)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "fuzz"]
+        },
+        {
+            "label": "Format (C/C++)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "format"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Format Check (C/C++)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "format-check"],
+            "problemMatcher": []
+        },
+        {
+            "label": "Clean",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "clean"],
+            "group": "build"
+        }
+    ],
+    "inputs": [
+        {
+            "id": "runText",
+            "type": "promptString",
+            "description": "Text to count words in",
+            "default": "one two"
+        }
+    ]
+}

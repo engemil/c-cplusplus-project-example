@@ -1,0 +1,281 @@
+# c-cplusplus-project-example
+
+A Linux C/C++ template. GCC builds the C17 word counter and the C++17 command-line program, `word-count`. The application has no third-party dependencies.
+
+Develop on Linux locally or in a Docker or Podman dev container. Use GNU Make directly, POSIX script (`sh scripts/dev.sh`), or use the configured VS Code tasks.
+
+
+## Prerequisites
+
+> Note that the setup below assumes you are using Debian or Ubuntu on Linux.
+
+- Container Engine (required for dev container development)
+    - Docker:
+        ```sh
+        curl -fsSL https://get.docker.com -o get-docker.sh
+        sudo sh ./get-docker.sh --dry-run
+        ```
+    - Podman with the `podman-compose` provider:
+        ```sh
+        sudo apt update && sudo apt install -y podman podman-compose
+        ```
+- VS Code, go to `https://code.visualstudio.com/docs/setup/linux` and follow the instructions (Linux specific).
+    - VS Code Extensions:
+        - Dev Containers `https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers`
+        - These already included inside the dev container:
+            - C/C++ `https://marketplace.visualstudio.com/items?itemName=ms-vscode.cpptools`
+            - EditorConfig `https://marketplace.visualstudio.com/items?itemName=EditorConfig.EditorConfig`
+            - C++ TestMate `https://marketplace.visualstudio.com/items?itemName=matepek.vscode-catch2-test-adapter`
+            - Coverage Gutters `https://marketplace.visualstudio.com/items?itemName=ryanluker.vscode-coverage-gutters`
+
+> Run the examples from the project root. From another directory, give `sh` the path to `scripts/dev.sh`.
+
+
+## Environment Setup
+
+### Dev container
+
+In VS Code, run **Dev Containers: Reopen in Container** and select **C/C++ Project Example (Docker)** or **C/C++ Project Example (Podman)**.
+
+For Podman, configure the host provider as described in `.devcontainer/podman/README.md` first.
+
+The container is configured to do everything needed to prepare the project.
+
+You can skip Local setup without a dev container from here.
+
+
+### Local setup without a dev container
+
+This is the "manual" approach. Install the development dependencies:
+
+```sh
+sudo apt-get update
+sudo apt-get install -y \
+    afl++ build-essential clang-format-19 clang-tidy-19 cppcheck gdb git lcov libc6-dbg \
+    libgtest-dev libgmock-dev valgrind
+```
+
+
+## Build & Run
+
+```sh
+sh scripts/dev.sh build release  # or just: sh scripts/dev.sh build
+sh scripts/dev.sh build debug
+```
+
+| Mode | Compiler settings | Output |
+| --- | --- | --- |
+| Release (default) | `-O2 -DNDEBUG -Wall -Wextra -Wpedantic` | `src/build/release/` |
+| Debug | `-O0 -g -Wall -Wextra -Wpedantic -Werror` | `src/build/debug/` |
+
+`-DNDEBUG` disables standard `assert()` checks; it has no effect on the current application, which has none.
+
+(todo: figure out if we should have assert() or not?!)
+
+
+### Run the application
+
+Build if needed and run (without a debugger):
+
+```sh
+sh scripts/dev.sh run release 'one two'
+sh scripts/dev.sh run debug 'one two'
+```
+
+You can also run the executable directly once it has been built:
+
+```sh
+./src/build/release/word-count 'one two'             # prints 2
+./src/build/release/word-count '  one   two three  ' # prints 3
+./src/build/release/word-count ''                    # prints 0
+```
+
+`word-count` takes one argument, a string, and prints how many words it contains. Spaces, tabs, and other ASCII whitespace separate words.
+
+
+## Clean
+
+```sh
+sh scripts/dev.sh clean
+```
+
+This removes `src/build/`
+
+
+## Debug (in VS Code) the application
+
+In **Run and Debug**, select **Debug Application (GDB)** and press **F5**. Enter any input for the application, for example: `one two`.
+
+
+## Testing and code quality
+
+### Unit tests and CLI (integration) tests
+
+```sh
+sh scripts/dev.sh build-test
+sh scripts/dev.sh test
+```
+
+We have two test suites:
+- [`tests/unit/`](tests/unit/) uses GoogleTest to call the C word counter from C++, including differnet scenario cases.
+    - GoogleMock is available for tests, incase you need to replace a dependency. The word counter itself needs no mock.
+- [`tests/integration/`](tests/integration/) uses GoogleTest to launch the built `word-count` executable and check stdout, stderr, and exit status. Make sets `WORD_COUNT_BIN` to the executable for the selected build mode.
+
+In VS Code, open **Testing**. TestMate discovers both suites and runs the CLI tests against the debug build.
+
+
+### Dynamic analysis
+
+```sh
+sh scripts/dev.sh analyze sanitize
+sh scripts/dev.sh analyze valgrind
+```
+
+- **GCC ASan/UBSan** builds instrumented executables in `src/build/sanitize/` and runs both suites. AddressSanitizer includes leak detection on supported Linux systems.
+- **Valgrind Memcheck** runs both suites on the regular debug binaries and follows the spawned CLI. Memory errors and definite or possible leaks fail the run. `libc6-dbg` provides the glibc symbols Valgrind needs on Debian/Ubuntu. Do not run Valgrind on the sanitizer binaries.
+
+
+### Static analysis
+
+```sh
+sh scripts/dev.sh analyze static
+```
+
+- **GCC `-fanalyzer`** analyzes the C implementation.
+- **Cppcheck** scans the C and C++ application sources.
+- **clang-tidy** checks those same sources for bug-prone patterns using `.clang-tidy`.
+
+These checks do not run the program.
+
+
+### Fuzzing (local only)
+
+```sh
+sh scripts/dev.sh fuzz
+```
+
+Fuzz testing with AFL++.
+
+The command builds a separate harness with `afl-clang-fast`. The packaged GCC plugin can reject updates to the distro GCC build even when the reported version matches. Only the fuzz build uses Clang; regular builds still use GCC.
+
+The harness reads up to 4 KiB from stdin and compares `count_words()` with an independent tokenizer. AFL++ starts with [`tests/fuzz/corpus/`](tests/fuzz/corpus/) and stores its queue and findings in `src/build/fuzz/findings/`. Press **Ctrl+C** to stop; rerun the command to resume.
+
+If a host crash reporter such as Apport blocks startup, follow AFL++'s diagnostic. For a short smoke run only, `AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 sh scripts/dev.sh fuzz` lets you proceed, but it can make crash detection unreliable.
+
+> NB! Pipeline/CI does not install AFL++ or run the fuzzer.
+
+
+### Code coverage
+
+```sh
+sh scripts/dev.sh coverage
+```
+
+This reruns the unit and CLI suites with GCC coverage instrumentation on the application sources and generates line and branch coverage. Each run starts with fresh counters. There is no percentage gate.
+
+- **HTML:** Open `src/build/coverage/html/index.html`.
+- **VS Code:** Run **Code Coverage**, then **Coverage Gutters: Watch** from the Command Palette. Generate the report in the same environment as the editor so the source paths match.
+- **Other tools:** Read `src/build/coverage/lcov.info`.
+
+
+### Formatting
+
+```sh
+sh scripts/dev.sh format       # rewrite C/C++ sources and headers
+sh scripts/dev.sh format-check # report differences without editing
+```
+
+Both commands use `clang-format-19` and the root `.clang-format`. They cover project C/C++ sources and headers in `src/` and `tests/`, including unstaged new files, but skip generated files under `src/build/`.
+
+> NB! Pipeline/CI runs only `format-check`, without modifying files.
+
+
+## Command reference
+
+These are equivalent ways to run the same workflows/commands.
+
+| Workflow | VS Code task | Shell command | Make command |
+| --- | --- | --- | --- |
+| Build release | **Build (Release)** | `sh scripts/dev.sh build release` | `make -C src release` |
+| Build debug | **Build (Debug)** | `sh scripts/dev.sh build debug` | `make -C src debug` |
+| Rebuild release | **Rebuild (Release)** | `sh scripts/dev.sh rebuild release` | `make -C src rebuild-release` |
+| Rebuild debug | **Rebuild (Debug)** | `sh scripts/dev.sh rebuild debug` | `make -C src rebuild-debug` |
+| Build and run release | **Run (Release)** | `sh scripts/dev.sh run release 'one two'` | `make -C src run-release TEXT='one two'` |
+| Build and run debug without GDB | **Run (Debug)** | `sh scripts/dev.sh run debug 'one two'` | `make -C src run-debug TEXT='one two'` |
+| Remove build outputs | **Clean** | `sh scripts/dev.sh clean` | `make -C src clean` |
+| Build both test suites without running them | **Build Tests (Unit + CLI)** | `sh scripts/dev.sh build-tests` | `make -C src build-tests` |
+| Run unit and CLI tests normally | **Run Tests (Unit + CLI)** | `sh scripts/dev.sh test` | `make -C src test` |
+| Run both suites with GCC sanitizers | **Analyze Runtime (ASan + UBSan)** | `sh scripts/dev.sh analyze sanitize` | `make -C src analyze-sanitize` |
+| Run both suites under Memcheck | **Analyze Runtime (Valgrind Memcheck)** | `sh scripts/dev.sh analyze valgrind` | `make -C src analyze-valgrind` |
+| Run all static analyzers | **Analyze Source (GCC, Cppcheck, clang-tidy)** | `sh scripts/dev.sh analyze static` | `make -C src analyze-static` |
+| Run GCC `-fanalyzer` only | — | `sh scripts/dev.sh analyze gcc` | `make -C src analyze-gcc` |
+| Run Cppcheck only | — | `sh scripts/dev.sh analyze cppcheck` | `make -C src analyze-cppcheck` |
+| Run clang-tidy only | — | `sh scripts/dev.sh analyze clang-tidy` | `make -C src analyze-clang-tidy` |
+| Format C/C++ sources | **Format (C/C++)** | `sh scripts/dev.sh format` | `make -C src format` |
+| Check formatting | **Format Check (C/C++)** | `sh scripts/dev.sh format-check` | `make -C src format-check` |
+| Generate coverage | **Code Coverage** | `sh scripts/dev.sh coverage` | `make -C src coverage` |
+| Fuzz (NB! Not in pipeline) | **Fuzz Word Count (AFL++)** | `sh scripts/dev.sh fuzz` | `make -C src fuzz` |
+| Show available commands | — | `sh scripts/dev.sh help` | — |
+
+
+## Development Tools Overview
+
+| Tool type | Tools | Purpose |
+| --- | --- | --- |
+| Development environment | Debian, Docker or Podman, VS Code Dev Containers | Run the same Linux toolchain in either container profile. |
+| Version control | Git | Track the checkout and identify project sources for formatting. |
+| Build commands | GNU Make, POSIX `sh`, VS Code tasks | Expose the same workflows through Make, `scripts/dev.sh`, and VS Code. |
+| Compiler and linker | GCC (`gcc`, `g++`) | Compile C17 and C++17 and link the application. |
+| Compiler warnings | GCC `-Wall -Wextra -Wpedantic` | Report warnings when compiling C and C++. |
+| Editor and debugger | VS Code C/C++, GDB | Use GCC for IntelliSense and GDB for debugging the application. |
+| Editor conventions | `.editorconfig`, EditorConfig extension | Apply whitespace conventions in supported editors. |
+| Source formatting | `clang-format-19` | Apply the checked-in C/C++ style with `format` and verify it without edits with `format-check`. |
+| Static analysis | GCC `-fanalyzer`, Cppcheck | Run GCC's analyzer on the C implementation and Cppcheck on C and C++ application sources. |
+| Static analysis | `clang-tidy-19` | Check the C and C++ application sources for bug-prone patterns without a compilation database. |
+| Dynamic analysis | GCC AddressSanitizer and UndefinedBehaviorSanitizer | Instrument both test suites for memory errors and undefined behavior. ASan includes leak detection on supported Linux targets. |
+| Dynamic analysis | Valgrind Memcheck | Check the regular debug binaries, including the spawned CLI, separately from the sanitizer build. |
+| Tests and mocking | GoogleTest, GoogleMock, C++ TestMate | Test the C API directly and launch the CLI in a separate integration suite. GoogleMock is available but unused; the example has no dependency worth mocking. |
+| Fuzzing | AFL++ | Run the word-count harness manually with the seed corpus. Not part of CI. |
+| Coverage instrumentation | GCC `--coverage` | Record line and branch execution as the unit and CLI tests run. |
+| Coverage reporting | `gcov`, LCOV, `genhtml`, Coverage Gutters | Read GCC coverage data, generate an LCOV tracefile and an HTML report, and display line coverage in VS Code. |
+
+
+## Pipeline
+
+The **GitHub Actions workflow** (`.github/workflows/ci.yml`) runs the **Verify** job. It uploads the coverage report but does not release or deploy the application.
+
+```mermaid
+flowchart LR
+    trigger["Push or PR to main<br/>or manual run"] --> setup["Install tools<br/>Check out source"]
+    setup --> checks["Check formatting<br/>Run static analysis"]
+    checks --> tests["Build release and debug<br/>Run tests and runtime analysis"]
+    tests --> coverage["Generate and upload coverage"]
+```
+
+Run the verification steps locally:
+
+```sh
+make -C src -j2 format-check analyze-static
+make -C src -j2 release debug test analyze-sanitize analyze-valgrind
+sh scripts/dev.sh coverage
+```
+
+### Find results on GitHub
+
+Open **Actions → CI**, select a run, then open **Jobs → Verify** and expand the relevant step for diagnostics. From a pull request, open **Checks** and select **Verify**. In the run summary, download the **coverage** artifact for `lcov.info` and the HTML report.
+
+### Find results from the terminal
+
+With the **GitHub CLI (`gh`)** (https://cli.github.com/) installed and signed in:
+
+```sh
+gh run list --workflow CI
+run_id=1234567890                     # replace with the ID from the list
+gh run view "$run_id" --log-failed
+gh run download "$run_id" --name coverage --dir ./coverage-report
+```
+
+
+## License
+
+MIT License, see `LICENSE` for details.
