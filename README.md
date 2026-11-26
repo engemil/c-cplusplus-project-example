@@ -148,13 +148,23 @@ sh scripts/dev.sh analyze static
 These checks do not run the program.
 
 
-### Fuzzing (local only)
+### Fuzzing (local host only)
+
+> NB! AFL++ can run in a container, but it may not run optimally because Docker and Podman share the host's crash handler and CPU settings. Use the container for smoke tests if those settings block startup. For reliable crash detection run it on your host!
+
+Fuzz testing with AFL++.
 
 ```sh
 sh scripts/dev.sh fuzz
 ```
 
-Fuzz testing with AFL++.
+NB! If you want to run a **non-reliable crash detection** fuzz in the container:
+
+```sh
+AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 AFL_SKIP_CPUFREQ=1 sh scripts/dev.sh fuzz
+```
+
+
 
 The command builds a separate harness with `afl-clang-fast`. The packaged GCC plugin can reject updates to the distro GCC build even when the reported version matches. Only the fuzz build uses Clang; regular builds still use GCC.
 
@@ -214,7 +224,7 @@ These are equivalent ways to run the same workflows/commands.
 | Format C/C++ sources | **Format (C/C++)** | `sh scripts/dev.sh format` | `make -C src format` |
 | Check formatting | **Format Check (C/C++)** | `sh scripts/dev.sh format-check` | `make -C src format-check` |
 | Generate coverage | **Code Coverage** | `sh scripts/dev.sh coverage` | `make -C src coverage` |
-| Fuzz (NB! Not in pipeline) | **Fuzz Word Count (AFL++)** | `sh scripts/dev.sh fuzz` | `make -C src fuzz` |
+| Fuzz (NB! local host only) | **Fuzz Word Count (AFL++)** | `sh scripts/dev.sh fuzz` | `make -C src fuzz` |
 | Show available commands | — | `sh scripts/dev.sh help` | — |
 
 
