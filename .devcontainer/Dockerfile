@@ -30,9 +30,6 @@ RUN apt-get update \
 RUN sed -i 's/^# *en_US.UTF-8 UTF-8/en_US.UTF-8 UTF-8/' /etc/locale.gen && locale-gen
 ENV LANG=en_US.UTF-8 LANGUAGE=en_US:en LC_ALL=en_US.UTF-8
 
-# If you have permission issues due to running a root in container, you can run the
-# following command inside the container: sudo chown -R $(whoami):$(whoami) /workspace
-
 ARG USERNAME=engemil
 
 # Keep these IDs aligned with user and userns_mode in docker-compose.yml

@@ -19,7 +19,7 @@ APPS := $(addsuffix /word-count,$(RELEASE) $(DEBUG) $(SANITIZED) $(COVERED))
 UNIT_TESTS := $(addsuffix /word_count_test,$(DEBUG) $(SANITIZED) $(COVERED))
 CLI_TESTS := $(addsuffix /word_count_cli_test,$(DEBUG) $(SANITIZED) $(COVERED))
 
-.PHONY: release debug run-release run-debug rebuild rebuild-release rebuild-debug build-tests test \
+.PHONY: release debug run-release run-debug rebuild rebuild-release rebuild-debug build-test test \
         analyze-sanitize analyze-valgrind analyze-static analyze-gcc analyze-cppcheck \
         analyze-clang-tidy coverage fuzz format format-check clean check-toolchain
 
@@ -46,9 +46,9 @@ rebuild-release:
 rebuild-debug:
 	$(MAKE) -B debug
 
-build-tests: $(DEBUG)/word_count_test $(DEBUG)/word_count_cli_test
+build-test: $(DEBUG)/word_count_test $(DEBUG)/word_count_cli_test
 
-test: build-tests
+test: build-test
 	$(DEBUG)/word_count_test
 	WORD_COUNT_BIN="$(DEBUG)/word-count" $(DEBUG)/word_count_cli_test
 
@@ -56,7 +56,7 @@ analyze-sanitize: $(SANITIZED)/word_count_test $(SANITIZED)/word_count_cli_test
 	$(SANITIZED)/word_count_test
 	WORD_COUNT_BIN="$(SANITIZED)/word-count" $(SANITIZED)/word_count_cli_test
 
-analyze-valgrind: build-tests
+analyze-valgrind: build-test
 	$(MEMCHECK) $(DEBUG)/word_count_test
 	WORD_COUNT_BIN="$(DEBUG)/word-count" \
 	    $(MEMCHECK) --trace-children=yes --log-fd=3 $(DEBUG)/word_count_cli_test 3>&2

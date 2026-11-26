@@ -13,7 +13,7 @@ Develop on Linux locally or in a Docker or Podman dev container. Use GNU Make di
     - Docker:
         ```sh
         curl -fsSL https://get.docker.com -o get-docker.sh
-        sudo sh ./get-docker.sh --dry-run
+        sudo sh ./get-docker.sh
         ```
     - Podman with the `podman-compose` provider:
         ```sh
@@ -68,6 +68,8 @@ sh scripts/dev.sh build debug
 | Release (default) | `-O2 -DNDEBUG -Wall -Wextra -Wpedantic` | `src/build/release/` |
 | Debug | `-O0 -g -Wall -Wextra -Wpedantic -Werror` | `src/build/debug/` |
 
+If you change compiler or linker flags, force a rebuild of the affected mode with `sh scripts/dev.sh rebuild release` or `sh scripts/dev.sh rebuild debug`. Make does not detect flag changes on its own.
+
 `-DNDEBUG` disables standard `assert()` checks; it has no effect on the current application, which has none.
 
 (todo: figure out if we should have assert() or not?!)
@@ -121,7 +123,7 @@ We have two test suites:
     - GoogleMock is available for tests, incase you need to replace a dependency. The word counter itself needs no mock.
 - [`tests/integration/`](tests/integration/) uses GoogleTest to launch the built `word-count` executable and check stdout, stderr, and exit status. Make sets `WORD_COUNT_BIN` to the executable for the selected build mode.
 
-In VS Code, open **Testing**. TestMate discovers both suites and runs the CLI tests against the debug build.
+In VS Code, run **Build Tests (Unit + CLI)** before opening **Testing** on a fresh checkout. TestMate discovers both suites and runs the CLI tests against the debug build.
 
 
 ### Dynamic analysis
@@ -148,9 +150,9 @@ sh scripts/dev.sh analyze static
 These checks do not run the program.
 
 
-### Fuzzing (local host only)
+### Fuzzing (local only)
 
-> NB! AFL++ can run in a container, but it may not run optimally because Docker and Podman share the host's crash handler and CPU settings. Use the container for smoke tests if those settings block startup. For reliable crash detection run it on your host!
+> NB! For reliable crash detection, AFL++ expects a non-piped `kernel.core_pattern`. Running directly on the host does not fix an incompatible crash handler such as Apport: containers share this kernel setting. If you want to leave your host settings unchanged, run AFL++ in a Linux VM with a non-piped core pattern.
 
 Fuzz testing with AFL++.
 
@@ -158,7 +160,7 @@ Fuzz testing with AFL++.
 sh scripts/dev.sh fuzz
 ```
 
-NB! If you want to run a **non-reliable crash detection** fuzz in the container:
+For a short smoke test when the crash-handler or CPU-governor check blocks startup:
 
 ```sh
 AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 AFL_SKIP_CPUFREQ=1 sh scripts/dev.sh fuzz
@@ -170,7 +172,7 @@ The command builds a separate harness with `afl-clang-fast`. The packaged GCC pl
 
 The harness reads up to 4 KiB from stdin and compares `count_words()` with an independent tokenizer. AFL++ starts with [`tests/fuzz/corpus/`](tests/fuzz/corpus/) and stores its queue and findings in `src/build/fuzz/findings/`. Press **Ctrl+C** to stop; rerun the command to resume.
 
-If a host crash reporter such as Apport blocks startup, follow AFL++'s diagnostic. For a short smoke run only, `AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 sh scripts/dev.sh fuzz` lets you proceed, but it can make crash detection unreliable.
+The crash-handler override can make crashes appear as timeouts. The CPU-governor override only skips a performance check. For a short smoke run `AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 sh scripts/dev.sh fuzz` lets you proceed, but it can make crash detection unreliable.
 
 > NB! Pipeline/CI does not install AFL++ or run the fuzzer.
 
@@ -213,7 +215,7 @@ These are equivalent ways to run the same workflows/commands.
 | Build and run release | **Run (Release)** | `sh scripts/dev.sh run release 'one two'` | `make -C src run-release TEXT='one two'` |
 | Build and run debug without GDB | **Run (Debug)** | `sh scripts/dev.sh run debug 'one two'` | `make -C src run-debug TEXT='one two'` |
 | Remove build outputs | **Clean** | `sh scripts/dev.sh clean` | `make -C src clean` |
-| Build both test suites without running them | **Build Tests (Unit + CLI)** | `sh scripts/dev.sh build-tests` | `make -C src build-tests` |
+| Build both test suites without running them | **Build Tests (Unit + CLI)** | `sh scripts/dev.sh build-test` | `make -C src build-test` |
 | Run unit and CLI tests normally | **Run Tests (Unit + CLI)** | `sh scripts/dev.sh test` | `make -C src test` |
 | Run both suites with GCC sanitizers | **Analyze Runtime (ASan + UBSan)** | `sh scripts/dev.sh analyze sanitize` | `make -C src analyze-sanitize` |
 | Run both suites under Memcheck | **Analyze Runtime (Valgrind Memcheck)** | `sh scripts/dev.sh analyze valgrind` | `make -C src analyze-valgrind` |
@@ -224,7 +226,7 @@ These are equivalent ways to run the same workflows/commands.
 | Format C/C++ sources | **Format (C/C++)** | `sh scripts/dev.sh format` | `make -C src format` |
 | Check formatting | **Format Check (C/C++)** | `sh scripts/dev.sh format-check` | `make -C src format-check` |
 | Generate coverage | **Code Coverage** | `sh scripts/dev.sh coverage` | `make -C src coverage` |
-| Fuzz (NB! local host only) | **Fuzz Word Count (AFL++)** | `sh scripts/dev.sh fuzz` | `make -C src fuzz` |
+| Fuzz (manual, not in CI) | **Fuzz Word Count (AFL++)** | `sh scripts/dev.sh fuzz` | `make -C src fuzz` |
 | Show available commands | — | `sh scripts/dev.sh help` | — |
 
 

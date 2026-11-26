@@ -63,7 +63,7 @@
             "label": "Build Tests (Unit + CLI)",
             "type": "process",
             "command": "sh",
-            "args": ["${workspaceFolder}/scripts/dev.sh", "build-tests"],
+            "args": ["${workspaceFolder}/scripts/dev.sh", "build-test"],
             "group": "build"
         },
         {

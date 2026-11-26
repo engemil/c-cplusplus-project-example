@@ -9,13 +9,13 @@ usage() {
 Usage: sh scripts/dev.sh {build|rebuild} [release|debug]
        sh scripts/dev.sh run {release|debug} TEXT
        sh scripts/dev.sh analyze {static|gcc|cppcheck|clang-tidy|sanitize|valgrind}
-       sh scripts/dev.sh {build-tests|test|coverage|fuzz|format|format-check|clean|help}
+       sh scripts/dev.sh {build-test|test|coverage|fuzz|format|format-check|clean|help}
 
 Commands:
     build               Build word-count (release by default).
     rebuild             Force a rebuild of the selected mode (release by default).
     run                 Build and run word-count without a debugger.
-    build-tests         Build the unit and CLI test executables without running them.
+    build-test          Build the unit and CLI test executables without running them.
     test                Run the unit and CLI tests.
     analyze static      Run GCC -fanalyzer, Cppcheck, and clang-tidy.
     analyze gcc         Run GCC -fanalyzer on the C implementation.
@@ -66,7 +66,7 @@ case "${1-help}" in
             *) fail "Unknown analysis mode: $2." ;;
         esac
         ;;
-    build-tests|test|coverage|fuzz|format|format-check|clean)
+    build-test|test|coverage|fuzz|format|format-check|clean)
         [ "$#" -eq 1 ] || fail "Unexpected arguments for $1."
         target=$1
         ;;
