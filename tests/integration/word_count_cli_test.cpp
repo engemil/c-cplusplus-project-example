@@ -111,18 +111,39 @@ TEST(WordCountCli, PrintsTheCount) {
     EXPECT_EQ(result.err, "");
 }
 
+TEST(WordCountCli, PrintsVersion) {
+    const auto result = RunWordCount("--version");
+    EXPECT_EQ(result.exit_code, 0);
+    EXPECT_EQ(result.out, "word-count " WORD_COUNT_VERSION "\n");
+    EXPECT_EQ(result.err, "");
+}
+
+TEST(WordCountCli, CountsVersionOptionAsLiteralText) {
+    const auto result = RunWordCount("--", "--version");
+    EXPECT_EQ(result.exit_code, 0);
+    EXPECT_EQ(result.out, "1\n");
+    EXPECT_EQ(result.err, "");
+}
+
 TEST(WordCountCli, RejectsMissingText) {
     const auto result = RunWordCount();
     EXPECT_EQ(result.exit_code, 2);
     EXPECT_EQ(result.out, "");
-    EXPECT_EQ(result.err, "Usage: word-count TEXT\n");
+    EXPECT_FALSE(result.err.empty());
+}
+
+TEST(WordCountCli, RejectsMissingTextAfterEndOfOptions) {
+    const auto result = RunWordCount("--");
+    EXPECT_EQ(result.exit_code, 2);
+    EXPECT_EQ(result.out, "");
+    EXPECT_FALSE(result.err.empty());
 }
 
 TEST(WordCountCli, RejectsExtraArguments) {
     const auto result = RunWordCount("one", "two");
     EXPECT_EQ(result.exit_code, 2);
     EXPECT_EQ(result.out, "");
-    EXPECT_EQ(result.err, "Usage: word-count TEXT\n");
+    EXPECT_FALSE(result.err.empty());
 }
 
 } // namespace

@@ -34,6 +34,13 @@
             "group": "build"
         },
         {
+            "label": "Package (Linux x86-64)",
+            "type": "process",
+            "command": "sh",
+            "args": ["${workspaceFolder}/scripts/dev.sh", "package"],
+            "group": "build"
+        },
+        {
             "label": "Run (Release)",
             "type": "process",
             "command": "sh",

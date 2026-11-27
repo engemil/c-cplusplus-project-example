@@ -9,7 +9,7 @@ usage() {
 Usage: sh scripts/dev.sh {build|rebuild} [release|debug]
        sh scripts/dev.sh run {release|debug} TEXT
        sh scripts/dev.sh analyze {static|gcc|cppcheck|clang-tidy|sanitize|valgrind}
-       sh scripts/dev.sh {build-test|test|coverage|fuzz|format|format-check|clean|help}
+       sh scripts/dev.sh {build-test|test|coverage|fuzz|format|format-check|package|clean|help}
 
 Commands:
     build               Build word-count (release by default).
@@ -27,6 +27,7 @@ Commands:
     fuzz                Run AFL++ locally against the word-count harness.
     format              Format project C and C++ sources.
     format-check        Check formatting without changing files.
+    package             Package the Linux x86-64 release binary and write its SHA-256 checksum.
     clean               Remove build outputs.
     help                Show this help.
 EOF
@@ -66,7 +67,7 @@ case "${1-help}" in
             *) fail "Unknown analysis mode: $2." ;;
         esac
         ;;
-    build-test|test|coverage|fuzz|format|format-check|clean)
+    build-test|test|coverage|fuzz|format|format-check|package|clean)
         [ "$#" -eq 1 ] || fail "Unexpected arguments for $1."
         target=$1
         ;;

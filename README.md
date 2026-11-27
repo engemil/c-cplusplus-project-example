@@ -65,8 +65,8 @@ sh scripts/dev.sh build debug
 
 | Mode | Compiler settings | Output |
 | --- | --- | --- |
-| Release (default) | `-O2 -DNDEBUG -Wall -Wextra -Wpedantic` | `src/build/release/` |
-| Debug | `-O0 -g -Wall -Wextra -Wpedantic -Werror` | `src/build/debug/` |
+| Release (default) | `-O2 -DNDEBUG -Wall -Wextra -Wpedantic` | `src/build/release/word-count-<version>` |
+| Debug | `-O0 -g -Wall -Wextra -Wpedantic -Werror` | `src/build/debug/word-count-<version>-debug` |
 
 If you change compiler or linker flags, force a rebuild of the affected mode with `sh scripts/dev.sh rebuild release` or `sh scripts/dev.sh rebuild debug`. Make does not detect flag changes on its own.
 
@@ -87,9 +87,10 @@ sh scripts/dev.sh run debug 'one two'
 You can also run the executable directly once it has been built:
 
 ```sh
-./src/build/release/word-count 'one two'             # prints 2
-./src/build/release/word-count '  one   two three  ' # prints 3
-./src/build/release/word-count ''                    # prints 0
+version=$(cat VERSION)
+./src/build/release/word-count-"$version" 'one two'             # prints 2
+./src/build/release/word-count-"$version" '  one   two three  ' # prints 3
+./src/build/release/word-count-"$version" ''                    # prints 0
 ```
 
 `word-count` takes one argument, a string, and prints how many words it contains. Spaces, tabs, and other ASCII whitespace separate words.
@@ -119,9 +120,9 @@ sh scripts/dev.sh test
 ```
 
 We have two test suites:
-- [`tests/unit/`](tests/unit/) uses GoogleTest to call the C word counter from C++, including differnet scenario cases.
+- `tests/unit/`, uses GoogleTest to call the C word counter from C++, including differnet scenario cases.
     - GoogleMock is available for tests, incase you need to replace a dependency. The word counter itself needs no mock.
-- [`tests/integration/`](tests/integration/) uses GoogleTest to launch the built `word-count` executable and check stdout, stderr, and exit status. Make sets `WORD_COUNT_BIN` to the executable for the selected build mode.
+- `tests/integration/`, uses GoogleTest to launch the built `word-count` executable and check stdout, stderr, and exit status. Make sets `WORD_COUNT_BIN` to the executable for the selected build mode.
 
 In VS Code, run **Build Tests (Unit + CLI)** before opening **Testing** on a fresh checkout. TestMate discovers both suites and runs the CLI tests against the debug build.
 
@@ -170,7 +171,7 @@ AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 AFL_SKIP_CPUFREQ=1 sh scripts/dev.sh fuz
 
 The command builds a separate harness with `afl-clang-fast`. The packaged GCC plugin can reject updates to the distro GCC build even when the reported version matches. Only the fuzz build uses Clang; regular builds still use GCC.
 
-The harness reads up to 4 KiB from stdin and compares `count_words()` with an independent tokenizer. AFL++ starts with [`tests/fuzz/corpus/`](tests/fuzz/corpus/) and stores its queue and findings in `src/build/fuzz/findings/`. Press **Ctrl+C** to stop; rerun the command to resume.
+The harness reads up to 4 KiB from stdin and compares `count_words()` with an independent tokenizer. AFL++ starts with `tests/fuzz/corpus/` and stores its queue and findings in `src/build/fuzz/findings/`. Press **Ctrl+C** to stop; rerun the command to resume.
 
 The crash-handler override can make crashes appear as timeouts. The CPU-governor override only skips a performance check. For a short smoke run `AFL_I_DONT_CARE_ABOUT_MISSING_CRASHES=1 sh scripts/dev.sh fuzz` lets you proceed, but it can make crash detection unreliable.
 
@@ -212,6 +213,7 @@ These are equivalent ways to run the same workflows/commands.
 | Build debug | **Build (Debug)** | `sh scripts/dev.sh build debug` | `make -C src debug` |
 | Rebuild release | **Rebuild (Release)** | `sh scripts/dev.sh rebuild release` | `make -C src rebuild-release` |
 | Rebuild debug | **Rebuild (Debug)** | `sh scripts/dev.sh rebuild debug` | `make -C src rebuild-debug` |
+| Package the Linux x86-64 release | **Package (Linux x86-64)** | `sh scripts/dev.sh package` | `make -C src package` |
 | Build and run release | **Run (Release)** | `sh scripts/dev.sh run release 'one two'` | `make -C src run-release TEXT='one two'` |
 | Build and run debug without GDB | **Run (Debug)** | `sh scripts/dev.sh run debug 'one two'` | `make -C src run-debug TEXT='one two'` |
 | Remove build outputs | **Clean** | `sh scripts/dev.sh clean` | `make -C src clean` |
@@ -254,14 +256,15 @@ These are equivalent ways to run the same workflows/commands.
 
 ## Pipeline
 
-The **GitHub Actions workflow** (`.github/workflows/ci.yml`) runs the **Verify** job. It uploads the coverage report but does not release or deploy the application.
+The **GitHub Actions workflow** (`.github/workflows/ci.yml`) runs **Verify** on pushes and pull requests to `main`, version tag pushes, and manual runs. Only a matching version tag can publish a release, check the "publish a release"-section below.
 
 ```mermaid
 flowchart LR
-    trigger["Push or PR to main<br/>or manual run"] --> setup["Install tools<br/>Check out source"]
+    trigger["Push or PR to main<br/>version tag push or manual run"] --> setup["Install tools<br/>Check out source"]
     setup --> checks["Check formatting<br/>Run static analysis"]
     checks --> tests["Build release and debug<br/>Run tests and runtime analysis"]
     tests --> coverage["Generate and upload coverage"]
+    coverage -->|Version tag only| publish["Validate tag<br/>Package and publish"]
 ```
 
 Run the verification steps locally:
@@ -286,6 +289,94 @@ run_id=1234567890                     # replace with the ID from the list
 gh run view "$run_id" --log-failed
 gh run download "$run_id" --name coverage --dir ./coverage-report
 ```
+
+
+## Packaging and Release
+
+`VERSION` is the single source for the software version and executable filenames. Edit it and rebuild; no clean build is needed.
+
+We use **Semantic Versioning** (https://semver.org/):
+
+```
+MAJOR.MINOR.PATCH[-PRERELEASE][+BUILD_METADATA]
+```
+
+- Increment `MAJOR` for breaking changes
+- `MINOR` for backward-compatible features
+- `PATCH` for backward-compatible fixes
+- `-PRERELEASE` (`-X.N`) is a prelease mark `X` (`dev`, `alpha`, `beta`, `rc` (release candidate)). `N` starting at `1`. Examples: `1.1.0-dev.1`, `1.1.0-alpha.1`, `1.1.0-beta.1`, `1.1.0-rc.2`. They sort before `1.1.0`, in that order.
+- `+BUILD_METADATA` (`+gXXXXXXX`) is the first seven hexadecimal characters (`XXXXXXX`) of the Git commit ID with a `g` to indiate git commit. (`git rev-parse HEAD | cut -c1-7`). Examples: `1.1.0+gabc1234`, `1.1.0-rc.2+gabc1234`.
+
+The release build already produces the versioned Linux executable.
+
+```sh
+version=$(cat VERSION)
+./src/build/release/word-count-"$version" --version            # prints word-count 1.0.0 when VERSION is 1.0.0
+./src/build/release/word-count-"$version" -- --version         # prints 1
+```
+
+Put `--` before the text to treat it literally, even when it is `--version`.
+
+### Package locally
+
+Run `sh scripts/dev.sh package` from the project root. The command builds the release binary and packages it with `LICENSE`.
+
+The archive (`word-count-<version>-linux-x86_64.tar.gz`) and its `.sha256` file go to `src/build/package/`. Verify the checksum before extracting:
+
+```sh
+archive="word-count-$(cat VERSION)-linux-x86_64.tar.gz"
+cd src/build/package &&
+    sha256sum -c "$archive.sha256" &&
+    tar -xzf "$archive"
+```
+
+### Install (manually) a release
+
+Download the `.tar.gz` and matching `.sha256` from **GitHub Releases** (https://github.com/engemil/c-cplusplus-project-example/releases). In the download directory, verify, extract, and install (replace `1.0.0` with the downloaded version):
+
+```sh
+version=1.0.0
+archive="word-count-$version-linux-x86_64.tar.gz"
+sha256sum -c "$archive.sha256" &&
+    tar -xzf "$archive" &&
+    mkdir -p "$HOME/.local/bin" &&
+    install -m 755 "word-count-$version" "$HOME/.local/bin/word-count" &&
+    "$HOME/.local/bin/word-count" --version
+```
+
+Add `$HOME/.local/bin` to your `PATH` if you want to invoke `word-count` by name.
+
+
+### Publish a release
+
+To publish a release:
+
+1. Set new version in `VERSION`, following the guidelines in **SECTION?**.
+2. Commit the changes.
+3. Tag the commit, and push it:
+    ```sh
+    version=$(cat VERSION)
+    git tag -a "v$version" -m "Release $version" &&
+        git push origin "v$version"
+    ```
+
+    **In VS Code (instead of the terminal):**
+
+    1. Make sure the commit you want to release is the current commit on `main`.
+    2. Open the Command Palette (`Ctrl+Shift+P`) and run **Git: Create Tag...**. Enter the tag name (e.g. `v1.0.0`), then an annotation (e.g. `Release 1.0.0`).
+    3. Run **Git: Push (Follow Tags)**. This pushes the current branch and any missing annotated tags reachable from it. Use the terminal command above if you only want to push the release tag.
+
+The tag must be `v` followed by the exact contents of `VERSION`:
+
+- Stable: `VERSION=1.0.0` → `v1.0.0`.
+- Prerelease: `VERSION=1.1.0-rc.2` → `v1.1.0-rc.2`.
+    - Use `dev.N`, `alpha.N`, `beta.N`, or `rc.N`, with `N` starting at `1`.
+    - GitHub labels these **Pre-release**; they don't replace the latest stable release.
+- `+g…` build metadata is for local builds only. Don't include it in a release version or tag.
+
+CI verifies the tagged commit, builds the (Linux x86-64) package, and attaches the `.tar.gz` and `.sha256` to the GitHub Release.
+
+If verification fails or the tag doesn't match `VERSION`, nothing is published.
 
 
 ## License

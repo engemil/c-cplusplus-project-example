@@ -3,11 +3,11 @@
     "C_Cpp.default.cStandard": "c17",
     "C_Cpp.default.cppStandard": "c++17",
     "testMate.cpp.test.advancedExecutables": [
-        "src/build/debug/word_count_test",
+        "src/build/debug/word_count_test-debug",
         {
-            "pattern": "src/build/debug/word_count_cli_test",
+            "pattern": "src/build/debug/word_count_cli_test-debug",
             "env": {
-                "WORD_COUNT_BIN": "${absDirpath}/word-count"
+                "WORD_COUNT_BIN": "${absDirpath}/.word-count-debug"
             }
         }
     ],

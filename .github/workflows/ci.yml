@@ -3,6 +3,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v[0-9]*']
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -44,3 +45,41 @@ jobs:
             src/build/coverage/lcov.info
             src/build/coverage/html/
           if-no-files-found: error
+
+  publish:
+    name: Publish release
+    needs: verify
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/') && !github.event.deleted
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Validate version and package release
+        id: package
+        shell: bash
+        run: |
+          version=$(<VERSION)
+          number='(0|[1-9][0-9]*)'
+          pattern="^$number\\.$number\\.$number(-(dev|alpha|beta|rc)\\.[1-9][0-9]*)?$"
+          if [[ "$GITHUB_REF_NAME" != "v$version" || ! "$version" =~ $pattern ]]; then
+            echo '::error::Tag must match v + VERSION. Use vX.Y.Z or vX.Y.Z-{dev,alpha,beta,rc}.N (N starts at 1), without build metadata.'
+            exit 1
+          fi
+
+          sh scripts/dev.sh package
+          printf 'archive=src/build/package/word-count-%s-linux-x86_64.tar.gz\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Publish archive and checksum
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARCHIVE: ${{ steps.package.outputs.archive }}
+        shell: bash
+        run: |
+          flags=()
+          if [[ "$GITHUB_REF_NAME" == *-* ]]; then
+            flags+=(--prerelease --latest=false)
+          fi
+          gh release create "$GITHUB_REF_NAME" "$ARCHIVE" "$ARCHIVE.sha256" \
+            --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes "${flags[@]}"
